@@ -4,13 +4,22 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "firmlab"
-version = "0.1.0"
-description = "ELF inspection and saved experiment summaries"
+version = "0.2.0"
+description = "Finds the riskiest programs inside router firmware"
 requires-python = ">=3.11"
-dependencies = ["pyelftools>=0.32,<1"]
+dependencies = ["flask>=3.1,<4", "pyelftools>=0.32,<1"]
 
 [project.scripts]
 firmlab = "firmlab.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+firmlab = ["templates/*.html"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

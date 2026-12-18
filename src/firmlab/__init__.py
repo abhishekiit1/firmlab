@@ -1,3 +1,3 @@
-"""FirmLab's inspection and experiment tools."""
+"""Find the riskiest programs inside router firmware."""
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"

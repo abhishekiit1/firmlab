@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}{{ scan.name }} - FirmLab{% endblock %}
+{% block content %}
+<h1>{{ scan.name }}</h1>
+<p class="muted">{{ scan.summary.total }} binaries scanned in {{ "%.2f"|format(scan.elapsed_seconds) }}s.
+{{ scan.inspected }} inspected, {{ scan.reused }} reused from earlier scans.
+<a href="{{ url_for('scan_json', scan_id=scan.id) }}">View as JSON</a></p>
+<h2>Protections in use</h2>
+<div class="panel bars">
+{% for key, label in [("nx", "NX stack"), ("canary", "Stack canary"), ("pie", "PIE (programs only)"), ("relro", "Full RELRO")] %}
+{% set value = scan.summary.protections[key] %}
+<div class="bar"><span>{{ label }}</span><div class="track"><div class="fill" style="width:{{ value or 0 }}%"></div></div><span class="num">{{ "n/a" if value is none else "%d%%" % value }}</span></div>
+{% endfor %}
+</div>
+<h2>Files by risk</h2>
+<nav aria-label="Filter by risk">
+<a href="{{ url_for('show_scan', scan_id=scan.id) }}" {% if not level %}aria-current="true"{% endif %}>All {{ scan.summary.total }}</a>
+{% for name, count in scan.summary.levels.items() %}<a href="{{ url_for('show_scan', scan_id=scan.id, level=name) }}" {% if level == name %}aria-current="true"{% endif %}>{{ name|capitalize }} {{ count }}</a>{% endfor %}
+</nav>
+{% if files %}
+<div class="panel scroll"><table>
+<thead><tr><th class="num">Score</th><th>Risk</th><th>File and reasons</th></tr></thead>
+<tbody>{% for item in files %}
+<tr><td class="num">{{ item.score }}</td><td class="level {{ item.level }}">{{ item.level }}</td>
+<td><details {% if loop.first %}open{% endif %}><summary>{{ item.path }}</summary>
+{% if item.reasons %}<ul>{% for reason in item.reasons %}<li>{{ reason.text }} (+{{ reason.points }})</li>{% endfor %}</ul>{% else %}<p class="muted">No issues found.</p>{% endif %}
+</details></td></tr>
+{% endfor %}</tbody></table></div>
+{% else %}<p class="muted">No files at this level.</p>{% endif %}
+{% if scan.errors %}<h2>Could not read</h2><ul>{% for item in scan.errors %}<li>{{ item.path }}: {{ item.error }}</li>{% endfor %}</ul>{% endif %}
+{% endblock %}

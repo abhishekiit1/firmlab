@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% macro share(value) %}{{ "n/a" if value is none else "%d%%" % value }}{% endmacro %}
+{% block content %}
+<h1>Find the riskiest programs in router firmware</h1>
+<p class="muted">FirmLab unpacks the image and checks every program for missing protections and risky functions. Nothing inside the firmware is run.</p>
+<form class="panel" action="{{ url_for('create_scan') }}" method="post" enctype="multipart/form-data"
+      onsubmit="const b=this.querySelector('button'); b.disabled=true; b.textContent='Scanning…'">
+  <input type="file" name="firmware" aria-label="Firmware file" required>
+  <button>Scan firmware</button>
+</form>
+<h2>Scans</h2>
+{% if scans %}
+<div class="panel scroll"><table>
+<thead><tr><th>Firmware</th><th class="num">Binaries</th><th class="num">High</th><th class="num">Medium</th>
+<th class="num">NX</th><th class="num">Canary</th><th class="num">PIE</th><th class="num">Full RELRO</th><th class="num">Time</th></tr></thead>
+<tbody>{% for scan in scans %}{% set s = scan.summary %}
+<tr><td><a href="{{ url_for('show_scan', scan_id=scan.id) }}">{{ scan.name }}</a></td>
+<td class="num">{{ s.total }}</td><td class="num">{{ s.levels.high }}</td><td class="num">{{ s.levels.medium }}</td>
+<td class="num">{{ share(s.protections.nx) }}</td><td class="num">{{ share(s.protections.canary) }}</td>
+<td class="num">{{ share(s.protections.pie) }}</td><td class="num">{{ share(s.protections.relro) }}</td>
+<td class="num">{{ "%.2f"|format(scan.elapsed_seconds) }}s</td></tr>
+{% endfor %}</tbody></table></div>
+{% else %}<p class="muted">No scans yet. Upload a firmware image to start.</p>{% endif %}
+{% endblock %}
