@@ -6,7 +6,7 @@ from pathlib import Path
 import sqlite3
 
 # Raise this when inspect_binary changes, so old cached results are not reused.
-INSPECTION_VERSION = 1
+INSPECTION_VERSION = 2
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS binaries (

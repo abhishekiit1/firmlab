@@ -15,7 +15,7 @@ DF_1_PIE = 0x08000000
 RISKY_FUNCTIONS = frozenset(
     {"gets", "strcpy", "strcat", "sprintf", "vsprintf", "system", "popen"}
 )
-CANARY_SYMBOLS = frozenset({"__stack_chk_fail", "__stack_chk_fail_local", "__stack_chk_guard"})
+CANARY_SYMBOLS = frozenset({"__stack_chk_fail", "__stack_chk_fail_local"})
 
 
 def sha256_file(path: Path) -> str:

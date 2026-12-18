@@ -1,9 +1,10 @@
 import io
+import subprocess
 
 import pytest
 
 from firmlab import cli, store as store_module
-from firmlab.scanner import load_scan, scan_firmware
+from firmlab.scanner import find_binaries, load_scan, scan_firmware
 from firmlab.store import Store
 from firmlab.unpack import UnpackError, find_squashfs, unpack_firmware
 from firmlab.web import create_app
@@ -31,6 +32,28 @@ def test_unpack_reports_damaged_filesystem(tmp_path, firmware):
     firmware.write_bytes(data)
     with pytest.raises(UnpackError):
         unpack_firmware(firmware, tmp_path / "out")
+
+
+def test_one_damaged_file_stops_the_scan(store, firmware):
+    # Skipping it would give a report that looks complete but is not.
+    data = bytearray(firmware.read_bytes())
+    data[3004 + 200:3004 + 260] = b"\x55" * 60
+    firmware.write_bytes(data)
+    with pytest.raises(UnpackError, match="damaged"):
+        scan_firmware(firmware, store)
+    assert store.list_scans() == []
+
+
+def test_unreadable_files_are_still_scanned(tmp_path, weak):
+    folder = tmp_path / "source" / "private"
+    folder.mkdir(parents=True)
+    (folder / "weak").write_bytes(weak.read_bytes())
+    image = tmp_path / "image.bin"
+    # Remove every permission inside the image, including the folder's.
+    subprocess.run(["mksquashfs", str(tmp_path / "source"), str(image), "-quiet", "-no-progress",
+                    "-action", "chmod(a-rwx)@true"], check=True, capture_output=True)
+    root = unpack_firmware(image, tmp_path / "out")
+    assert [path.name for path in find_binaries(root)] == ["weak"]
 
 
 @pytest.mark.parametrize("workers", [1, 2])

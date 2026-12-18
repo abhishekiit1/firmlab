@@ -25,7 +25,7 @@ def score_binary(info: dict) -> dict:
     reasons = []
     # "is False" matters: None means unknown, which should not add points.
     if protections["nx"] is False:
-        reasons.append(("Stack is executable (no NX)", MISSING_NX))
+        reasons.append(("Asks for an executable stack (no NX)", MISSING_NX))
     if protections["canary"] is False:
         reasons.append(("No stack canary found", MISSING_CANARY))
     if protections["pie"] is False:
@@ -37,10 +37,13 @@ def score_binary(info: dict) -> dict:
 
     functions = info["risky_functions"]
     if functions:
-        points = min(sum(FUNCTION_POINTS[name] for name in functions), FUNCTION_CAP)
-        reasons.append((f"Uses {', '.join(functions)}", points))
+        total = sum(FUNCTION_POINTS[name] for name in functions)
+        text = f"Imports {', '.join(functions)}"
+        if total > FUNCTION_CAP:
+            text += f" ({total} points, limited to {FUNCTION_CAP})"
+        reasons.append((text, min(total, FUNCTION_CAP)))
     if info["accepts_connections"]:
-        reasons.append(("Accepts incoming connections", ACCEPTS_CONNECTIONS))
+        reasons.append(("Can accept incoming connections", ACCEPTS_CONNECTIONS))
 
     score = sum(points for _, points in reasons)
     level = "high" if score >= HIGH else "medium" if score >= MEDIUM else "low"
@@ -53,19 +56,24 @@ def score_binary(info: dict) -> dict:
 
 def summarize(files: list[dict]) -> dict:
     """Count risk levels and the share of files with each protection."""
-    def percent(name: str, wanted=True) -> int | None:
+    def share(name: str, wanted=True) -> dict:
         known = [item["protections"][name] for item in files
                  if item["protections"][name] is not None]
-        return round(100 * known.count(wanted) / len(known)) if known else None
+        count = known.count(wanted)
+        percent = round(100 * count / len(known)) if known else None
+        # Never round 390 of 391 up to "100%", or 1 of 391 down to "0%".
+        if 0 < count < len(known):
+            percent = min(max(percent, 1), 99)
+        return {"count": count, "known": len(known), "percent": percent}
 
     return {
         "total": len(files),
         "levels": {level: sum(item["level"] == level for item in files)
                    for level in ("high", "medium", "low")},
         "protections": {
-            "nx": percent("nx"),
-            "canary": percent("canary"),
-            "pie": percent("pie"),
-            "relro": percent("relro", "full"),
+            "nx": share("nx"),
+            "canary": share("canary"),
+            "pie": share("pie"),
+            "relro": share("relro", "full"),
         },
     }

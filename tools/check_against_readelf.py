@@ -9,9 +9,13 @@ import subprocess
 import sys
 import tempfile
 
-from firmlab.inspection import CANARY_SYMBOLS, RISKY_FUNCTIONS, inspect_binary
+from firmlab.inspection import inspect_binary
 from firmlab.scanner import find_binaries
 from firmlab.unpack import unpack_firmware
+
+# Written out again here on purpose, so a mistake in FirmLab's lists is caught.
+CANARY_SYMBOLS = {"__stack_chk_fail", "__stack_chk_fail_local"}
+RISKY_FUNCTIONS = {"gets", "strcpy", "strcat", "sprintf", "vsprintf", "system", "popen"}
 
 
 def readelf(path: Path, *options: str) -> str:

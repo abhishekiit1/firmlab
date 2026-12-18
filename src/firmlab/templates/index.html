@@ -1,24 +1,41 @@
 {% extends "base.html" %}
-{% macro share(value) %}{{ "n/a" if value is none else "%d%%" % value }}{% endmacro %}
+{% macro share(item, extra="") %}<td class="num {{ extra }}">{{ "n/a" if item.percent is none else "%d%%" % item.percent }}</td>{% endmacro %}
 {% block content %}
-<h1>Find the riskiest programs in router firmware</h1>
-<p class="muted">FirmLab unpacks the image and checks every program for missing protections and risky functions. Nothing inside the firmware is run.</p>
-<form class="panel" action="{{ url_for('create_scan') }}" method="post" enctype="multipart/form-data"
-      onsubmit="const b=this.querySelector('button'); b.disabled=true; b.textContent='Scanning…'">
-  <input type="file" name="firmware" aria-label="Firmware file" required>
-  <button>Scan firmware</button>
+<h1>See which programs in a router need attention first</h1>
+<p class="muted">FirmLab unpacks the firmware and checks every program and library for missing protections and risky functions. Nothing inside it is run.</p>
+
+<form class="card upload" action="{{ url_for('create_scan') }}" method="post" enctype="multipart/form-data">
+  <label>Drop a firmware file here, or choose one
+  <input type="file" name="firmware" required></label>
+  <button class="button">Scan firmware</button>
 </form>
-<h2>Scans</h2>
+
+<h2 class="section">Scans</h2>
+<div class="card scroll">
 {% if scans %}
-<div class="panel scroll"><table>
-<thead><tr><th>Firmware</th><th class="num">Binaries</th><th class="num">High</th><th class="num">Medium</th>
-<th class="num">NX</th><th class="num">Canary</th><th class="num">PIE</th><th class="num">Full RELRO</th><th class="num">Time</th></tr></thead>
-<tbody>{% for scan in scans %}{% set s = scan.summary %}
-<tr><td><a href="{{ url_for('show_scan', scan_id=scan.id) }}">{{ scan.name }}</a></td>
-<td class="num">{{ s.total }}</td><td class="num">{{ s.levels.high }}</td><td class="num">{{ s.levels.medium }}</td>
-<td class="num">{{ share(s.protections.nx) }}</td><td class="num">{{ share(s.protections.canary) }}</td>
-<td class="num">{{ share(s.protections.pie) }}</td><td class="num">{{ share(s.protections.relro) }}</td>
-<td class="num">{{ "%.2f"|format(scan.elapsed_seconds) }}s</td></tr>
-{% endfor %}</tbody></table></div>
-{% else %}<p class="muted">No scans yet. Upload a firmware image to start.</p>{% endif %}
+<table>
+<thead><tr><th>Firmware</th><th class="num">Files</th><th class="num">High</th><th class="num">Medium</th><th class="num wide">NX</th>
+<th class="num">Canary</th><th class="num">PIE</th><th class="num wide">Full RELRO</th><th class="num wide">Scan time</th></tr></thead>
+<tbody>{% for scan in scans %}{% set summary = scan.summary %}
+<tr><td class="name"><a href="{{ url_for('show_scan', scan_id=scan.id) }}">{{ scan.name }}</a></td>
+<td class="num">{{ summary.total }}</td><td class="num">{{ summary.levels.high }}</td><td class="num">{{ summary.levels.medium }}</td>
+{{ share(summary.protections.nx, "wide") }}{{ share(summary.protections.canary) }}{{ share(summary.protections.pie) }}{{ share(summary.protections.relro, "wide") }}
+<td class="num wide">{{ "%.2f"|format(scan.elapsed_seconds) }}s</td></tr>
+{% endfor %}</tbody>
+</table>
+{% else %}<p class="muted empty">No scans yet. Add a firmware file above to run the first one.</p>{% endif %}
+</div>
+{% if scans %}<p class="muted note">Percentages show how many files have each protection, so higher is better.</p>{% endif %}
+
+<script>
+const form = document.querySelector("form");
+form.addEventListener("submit", () => {
+  // A real clock: it runs until the server answers with the finished report.
+  const button = form.querySelector("button"), started = performance.now();
+  const tick = () => button.textContent = `Scanning ${((performance.now() - started) / 1000).toFixed(1)}s`;
+  button.disabled = true; tick(); setInterval(tick, 100);
+});
+// Going back to this page should not show a button stuck on "Scanning".
+addEventListener("pageshow", event => event.persisted && location.reload());
+</script>
 {% endblock %}

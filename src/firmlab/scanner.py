@@ -34,11 +34,8 @@ def find_binaries(root: Path) -> list[Path]:
             path = Path(folder, name)
             if path.is_symlink() or not path.is_file():
                 continue
-            try:
-                if is_program_or_library(path):
-                    found.append(path)
-            except PermissionError:
-                continue
+            if is_program_or_library(path):
+                found.append(path)
     return sorted(found)
 
 
@@ -72,7 +69,7 @@ def scan_firmware(firmware: Path, store: Store, name: str | None = None,
         for path in find_binaries(root):
             digest = sha256_file(path)
             # Names come from the firmware and may not be valid text.
-            shown = os.fsencode(path.relative_to(root)).decode("utf-8", "replace")
+            shown = os.fsencode(path.relative_to(root)).decode("utf-8", "backslashreplace")
             files[shown] = digest
             path_by_hash.setdefault(digest, path)
 
@@ -94,5 +91,6 @@ def load_scan(store: Store, scan_id: int) -> dict | None:
             errors.append(info)
         else:
             files.append({**info, **score_binary(info)})
-    files.sort(key=lambda item: (-item["score"], item["path"]))
+    # Many files share a score, so more risky functions come first within a tie.
+    files.sort(key=lambda item: (-item["score"], -len(item["risky_functions"]), item["path"]))
     return {**scan, "summary": summarize(files), "files": files, "errors": errors}

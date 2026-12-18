@@ -2,30 +2,46 @@
 {% block title %}{{ scan.name }} - FirmLab{% endblock %}
 {% block content %}
 <h1>{{ scan.name }}</h1>
-<p class="muted">{{ scan.summary.total }} binaries scanned in {{ "%.2f"|format(scan.elapsed_seconds) }}s.
-{{ scan.inspected }} inspected, {{ scan.reused }} reused from earlier scans.
+<p class="muted">{{ scan.summary.total }} files checked in {{ "%.2f"|format(scan.elapsed_seconds) }}s.
+{% if scan.reused %}{{ scan.reused }} unique files were already known from earlier scans, {{ scan.inspected }} were new.{% endif %}
 <a href="{{ url_for('scan_json', scan_id=scan.id) }}">View as JSON</a></p>
-<h2>Protections in use</h2>
-<div class="panel bars">
-{% for key, label in [("nx", "NX stack"), ("canary", "Stack canary"), ("pie", "PIE (programs only)"), ("relro", "Full RELRO")] %}
-{% set value = scan.summary.protections[key] %}
-<div class="bar"><span>{{ label }}</span><div class="track"><div class="fill" style="width:{{ value or 0 }}%"></div></div><span class="num">{{ "n/a" if value is none else "%d%%" % value }}</span></div>
+
+<div class="summary">
+<section class="card"><h2>Priority</h2>
+<dl class="levels">{% for name, count in scan.summary.levels.items() %}<div><dt><span class="badge {{ name }}">{{ name }}</span></dt><dd>{{ count }}</dd></div>{% endfor %}</dl>
+</section>
+<section class="card"><h2>Files with each protection</h2>
+<div class="bars">
+{% for key, label in [("nx", "NX stack"), ("canary", "Stack canary"), ("pie", "PIE"), ("relro", "Full RELRO")] %}{% set item = scan.summary.protections[key] %}
+<div class="bar"><span>{{ label }}</span><div class="track"><div class="fill" style="width:{{ item.percent or 0 }}%"></div></div>
+<span class="muted num">{{ item.count }} of {{ item.known }}</span><b>{{ "n/a" if item.percent is none else "%d%%" % item.percent }}</b></div>
 {% endfor %}
+</div></section>
 </div>
-<h2>Files by risk</h2>
-<nav aria-label="Filter by risk">
+
+<h2 class="section">Files to look at first</h2>
+<div class="card">
+<nav class="tabs" aria-label="Filter by priority">
 <a href="{{ url_for('show_scan', scan_id=scan.id) }}" {% if not level %}aria-current="true"{% endif %}>All {{ scan.summary.total }}</a>
 {% for name, count in scan.summary.levels.items() %}<a href="{{ url_for('show_scan', scan_id=scan.id, level=name) }}" {% if level == name %}aria-current="true"{% endif %}>{{ name|capitalize }} {{ count }}</a>{% endfor %}
 </nav>
 {% if files %}
-<div class="panel scroll"><table>
-<thead><tr><th class="num">Score</th><th>Risk</th><th>File and reasons</th></tr></thead>
+<table class="files">
+<thead><tr><th class="num">Score</th><th>Priority</th><th>File</th></tr></thead>
 <tbody>{% for item in files %}
-<tr><td class="num">{{ item.score }}</td><td class="level {{ item.level }}">{{ item.level }}</td>
+<tr><td class="num">{{ item.score }}</td><td><span class="badge {{ item.level }}">{{ item.level }}</span></td>
 <td><details {% if loop.first %}open{% endif %}><summary>{{ item.path }}</summary>
-{% if item.reasons %}<ul>{% for reason in item.reasons %}<li>{{ reason.text }} (+{{ reason.points }})</li>{% endfor %}</ul>{% else %}<p class="muted">No issues found.</p>{% endif %}
+{% if item.reasons %}<ul class="reasons">{% for reason in item.reasons %}<li><span>{{ reason.text }}</span><span>+{{ reason.points }}</span></li>{% endfor %}<li><span>Score</span><span>{{ item.score }}</span></li></ul>
+{% else %}<p class="muted">None of these checks raised a flag.</p>{% endif %}
+<p class="muted proof">{{ item.bits }}-bit {{ item.architecture }} {{ "library" if item.kind == "library" else "program" }}. SHA-256: {{ item.sha256 }}</p>
 </details></td></tr>
-{% endfor %}</tbody></table></div>
-{% else %}<p class="muted">No files at this level.</p>{% endif %}
-{% if scan.errors %}<h2>Could not read</h2><ul>{% for item in scan.errors %}<li>{{ item.path }}: {{ item.error }}</li>{% endfor %}</ul>{% endif %}
+{% endfor %}</tbody>
+</table>
+{% else %}<p class="muted empty">{{ "No files at this level." if scan.summary.total else "No programs or libraries were found in this firmware." }}</p>{% endif %}
+</div>
+
+{% if scan.errors %}<h2 class="section">Could not be checked</h2>
+<div class="card"><table><tbody>{% for item in scan.errors %}<tr><td>{{ item.path }}</td><td>{{ item.error }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+<p class="muted note">A high score means "look here first". It does not prove that a file has a vulnerability. PIE is counted for programs only.
+The kernel, kernel modules, scripts and settings files are not checked.</p>
 {% endblock %}
